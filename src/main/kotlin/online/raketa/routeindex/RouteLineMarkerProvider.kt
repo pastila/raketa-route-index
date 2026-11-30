@@ -11,7 +11,7 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Separator
-import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.markup.GutterIconRenderer
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.progress.ProgressIndicator
@@ -29,6 +29,7 @@ import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.awt.RelativePoint
 import java.awt.datatransfer.StringSelection
+import java.util.concurrent.Callable
 import javax.swing.JList
 
 /**
@@ -120,9 +121,10 @@ class RouteLineMarkerProvider : LineMarkerProvider, DumbAware {
             private var usages: List<FeatureUsages.Usage> = emptyList()
 
             override fun run(indicator: ProgressIndicator) {
-                val files = runReadActionBlocking {
+                val files = ReadAction.nonBlocking(Callable {
                     FilenameIndex.getAllFilesByExt(project, "feature", GlobalSearchScope.projectScope(project)).toList()
-                }.filter { it.path.startsWith("$base/") && !it.path.contains("/vendor/") }
+                }).inSmartMode(project).wrapProgress(indicator).executeSynchronously()
+                    .filter { it.path.startsWith("$base/") && !it.path.contains("/vendor/") }
                 indicator.isIndeterminate = false
                 usages = files.flatMapIndexed { i, vFile ->
                     indicator.checkCanceled()

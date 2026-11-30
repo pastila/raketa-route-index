@@ -161,3 +161,17 @@ export JAVA_HOME=~/.local/share/JetBrains/Toolbox/apps/phpstorm/jbr
 Собирается против локально установленного PhpStorm (`localIdePath` в `gradle.properties`), IDE не скачивается.
 Обе зависимости для запуска скриптов необязательны. Один ZIP устанавливается в PhpStorm и Raketa.
 Значки в гутере работают с любым PHP-плагином, объявляющим язык `PHP`.
+
+Для сборки и тестов на Raketa `263.8311` подготовьте локальный SDK. Скрипт копирует метаданные для Gradle
+и создаёт ссылки на файлы установленной IDE. PhpStorm нужен для компиляции его адаптера PHP Script.
+
+```bash
+raketa=/opt/raketa
+phpstorm=~/.local/share/JetBrains/Toolbox/apps/phpstorm
+sdk=$(mktemp -d)
+bin/prepare-raketa-sdk "$raketa" "$sdk"
+JAVA_HOME="$raketa/jbr" ./gradlew test buildPlugin \
+  -PlocalIdePath="$sdk" -PjetBrainsPhpIdePath="$phpstorm" \
+  -PraketaPhpPlugin="$raketa/plugins/raketa-php/lib/raketa-php.jar" \
+  -PraketaSpxPlugin="$raketa/plugins/raketa-php-spx/lib/raketa-php-spx.jar"
+```

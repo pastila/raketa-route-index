@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
+
 plugins {
     id("java")
     alias(libs.plugins.kotlin)
@@ -9,6 +11,10 @@ version = providers.gradleProperty("pluginVersion").get()
 
 kotlin {
     jvmToolchain(21)
+    compilerOptions {
+        // Let each IDE supply its own default methods for platform interfaces.
+        jvmDefault.set(JvmDefaultMode.NO_COMPATIBILITY)
+    }
 }
 
 repositories {
@@ -18,12 +24,22 @@ repositories {
     }
 }
 
+val localIdePath = providers.gradleProperty("localIdePath")
+val jetBrainsPhpIdePath = providers.gradleProperty("jetBrainsPhpIdePath").orNull
+
 dependencies {
     testImplementation(libs.junit)
 
     intellijPlatform {
-        local(providers.gradleProperty("localIdePath"))
-        bundledPlugin("com.jetbrains.php")
+        local(localIdePath)
+        if (jetBrainsPhpIdePath == null) bundledPlugin("com.jetbrains.php")
+    }
+    if (jetBrainsPhpIdePath != null) {
+        // The optional PhpStorm launcher still needs its SDK when the platform is Raketa.
+        compileOnly(fileTree("$jetBrainsPhpIdePath/plugins") {
+            include("php/lib/**/*.jar", "php-impl/lib/**/*.jar")
+            exclude("**/*-src.jar")
+        })
     }
 }
 
