@@ -148,6 +148,21 @@ Symfony или Slim — по тому, что нашлось внутри рез
 - Терминал: `bin/raketa-routes dump ~/Projects/raketa`; поиск без IDE — `bin/raketa-routes find <url|команда>`.
 - Контейнер — `raketa-php`, переопределяется `RAKETA_PHP_CONTAINER` или `-Draketa.routes.container`.
 
+## Установка и автообновление
+
+Settings → Plugins → ⚙ → **Manage Plugin Repositories…** → `+`:
+
+```
+https://raw.githubusercontent.com/pastila/raketa-route-index/master/updatePlugins.xml
+```
+
+После этого плагин находится в Marketplace по имени «Raketa Route Index», а о новых версиях IDE сообщает сама.
+Уже установленный из ZIP плагин переустанавливать не нужно.
+
+Выпуск версии: поднять `pluginVersion` в `gradle.properties`, собрать ZIP, опубликовать релиз `v<версия>` с этим ZIP,
+затем выполнить `./gradlew updatePluginsXml` и запушить `updatePlugins.xml` в `master`. Порядок важен: ссылка в файле
+должна вести на уже опубликованный ZIP.
+
 ## Сборка
 
 ```bash
