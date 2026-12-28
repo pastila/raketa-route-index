@@ -11,7 +11,7 @@
     Raketa PHP, with a <code>docker exec</code> fallback.
     With SPX Profiler installed, the gutter also profiles commands through its PHP Script (SPX) configuration,
     including a dialog for command arguments.
-    A gutter icon on a controller method copies its URL, goes to the route declaration and finds the behat steps calling it;
+    A gutter icon on a controller method copies its URL, goes to the route declaration and finds the behat steps calling it and runs their features;
     another one opens its request in a scratch <code>.http</code> file of the HTTP Client (PhpStorm's or Raketa's).
     Ctrl+click on a URL or a stubbed command in a behat <code>.feature</code> step opens its controller.
     Paste a URL such as <code>https://raketa.in/api/profiles/645701/remarks</code> into Search Everywhere.

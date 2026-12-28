@@ -29,13 +29,14 @@ import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.awt.RelativePoint
 import java.awt.datatransfer.StringSelection
+import java.io.File
 import java.util.concurrent.Callable
 import javax.swing.JList
 
 /**
  * An icon on every controller method in the index — the reverse of the URL search. The tooltip lists its
  * routes; a click offers to copy each URL (local stand host) or path, to go to where the route is declared,
- * and to find the behat steps that call it.
+ * and to find the behat steps that call it and run their features.
  */
 class RouteLineMarkerProvider : LineMarkerProvider, DumbAware {
     override fun getLineMarkerInfo(element: PsiElement): LineMarkerInfo<*>? {
@@ -119,6 +120,7 @@ class RouteLineMarkerProvider : LineMarkerProvider, DumbAware {
         val routes = RouteIndex.getInstance(project).snapshot()?.routes ?: return
         ProgressManager.getInstance().run(object : Task.Backgroundable(project, "Поиск маршрута в feature-файлах", true) {
             private var usages: List<FeatureUsages.Usage> = emptyList()
+            private var runs: List<BehatRun> = emptyList()
 
             override fun run(indicator: ProgressIndicator) {
                 val files = ReadAction.nonBlocking(Callable {
@@ -132,13 +134,14 @@ class RouteLineMarkerProvider : LineMarkerProvider, DumbAware {
                     val text = runCatching { String(vFile.contentsToByteArray(), vFile.charset) }.getOrNull() ?: return@flatMapIndexed emptyList()
                     FeatureUsages.inFile(routes, targets, vFile.path.removePrefix("$base/"), text)
                 }.sortedWith(compareBy({ it.file }, { it.line }))
+                runs = BehatRun.of(usages.map { it.file }) { File(base, it).isFile }
             }
 
-            override fun onSuccess() = showUsages(project, targets, usages)
+            override fun onSuccess() = showUsages(project, targets, usages, runs)
         })
     }
 
-    private fun showUsages(project: Project, targets: List<Route>, usages: List<FeatureUsages.Usage>) {
+    private fun showUsages(project: Project, targets: List<Route>, usages: List<FeatureUsages.Usage>, runs: List<BehatRun>) {
         if (usages.isEmpty()) {
             NotificationGroupManager.getInstance().getNotificationGroup("Raketa Routes")
                 .createNotification("Маршрут не вызывается в feature-файлах", targets.joinToString("<br>") { RouteTarget.title(it) }, NotificationType.INFORMATION)
@@ -150,17 +153,43 @@ class RouteLineMarkerProvider : LineMarkerProvider, DumbAware {
             return
         }
         JBPopupFactory.getInstance()
-            .createPopupChooserBuilder(usages)
+            .createPopupChooserBuilder(runs.map { FeatureRow.Run(it, runs.size > 1) } + usages.map { FeatureRow.Step(it) })
             .setTitle("Feature-файлы: ${usages.size} (${usages.map { it.file }.distinct().size} файлов)")
-            .setRenderer(object : ColoredListCellRenderer<FeatureUsages.Usage>() {
-                override fun customizeCellRenderer(list: JList<out FeatureUsages.Usage>, usage: FeatureUsages.Usage, index: Int, selected: Boolean, hasFocus: Boolean) {
-                    append("${usage.file.substringAfterLast("/Features/").substringAfterLast("/features/")}:${usage.line}  ")
-                    append(usage.text, SimpleTextAttributes.GRAYED_ATTRIBUTES)
+            .setRenderer(object : ColoredListCellRenderer<FeatureRow>() {
+                override fun customizeCellRenderer(list: JList<out FeatureRow>, row: FeatureRow, index: Int, selected: Boolean, hasFocus: Boolean) {
+                    when (row) {
+                        is FeatureRow.Run -> {
+                            icon = AllIcons.Actions.Execute
+                            append(row.text, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES)
+                        }
+                        is FeatureRow.Step -> {
+                            val usage = row.usage
+                            append("${usage.file.substringAfterLast("/Features/").substringAfterLast("/features/")}:${usage.line}  ")
+                            append(usage.text, SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                        }
+                    }
                 }
             })
-            .setNamerForFiltering { "${it.file} ${it.text}" }
-            .setItemChosenCallback { RouteSearchContributor.navigate(project, it.file, it.line) }
+            .setNamerForFiltering { it.text }
+            .setItemChosenCallback { row ->
+                when (row) {
+                    is FeatureRow.Run -> BehatLauncher.run(project, row.run, RouteTarget.title(targets.first()))
+                    is FeatureRow.Step -> RouteSearchContributor.navigate(project, row.usage.file, row.usage.line)
+                }
+            }
             .createPopup()
             .showInFocusCenter()
+    }
+
+    private sealed interface FeatureRow {
+        val text: String
+
+        class Run(val run: BehatRun, severalApps: Boolean) : FeatureRow {
+            override val text = "Запустить все" + (if (severalApps) " в ${run.project.app}" else "") + " (файлов: ${run.files.size})"
+        }
+
+        class Step(val usage: FeatureUsages.Usage) : FeatureRow {
+            override val text = "${usage.file} ${usage.text}"
+        }
     }
 }

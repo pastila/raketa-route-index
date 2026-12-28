@@ -20,7 +20,7 @@ internal fun phpScriptConfiguration(
     val runManager = RunManager.getInstance(project)
     val settings = runManager.findConfigurationByTypeAndName(type, name) ?: run {
         val created = runManager.createConfiguration(name, type.configurationFactories.first())
-        val state = state(created.configuration)
+        val state = configurationState(created.configuration)
         PhpScriptOptions(state).initialize(target, initialArguments())
         created.configuration.readExternal(state)
         runManager.setTemporaryConfiguration(created)
@@ -29,19 +29,19 @@ internal fun phpScriptConfiguration(
     return object : CommandLaunchConfiguration {
         override val settings: RunnerAndConfigurationSettings = settings
         override var arguments: String
-            get() = PhpScriptOptions(state(settings.configuration)).arguments
+            get() = PhpScriptOptions(configurationState(settings.configuration)).arguments
             set(value) {
-                val state = state(settings.configuration)
+                val state = configurationState(settings.configuration)
                 PhpScriptOptions(state).arguments = value
                 settings.configuration.readExternal(state)
             }
     }
 }
 
-private fun state(configuration: RunConfiguration): Element =
+internal fun configurationState(configuration: RunConfiguration): Element =
     Element("configuration").also { configuration.writeExternal(it) }
 
-/** Persisted options shared by the Raketa PHP and SPX script configurations. */
+/** Persisted options shared by the Raketa PHP, SPX script and Behat configurations. */
 internal class PhpScriptOptions(private val state: Element) {
     var arguments: String
         get() = option("arguments")?.getAttributeValue("value").orEmpty()
@@ -55,7 +55,7 @@ internal class PhpScriptOptions(private val state: Element) {
 
     private fun option(name: String): Element? = state.getChildren("option").firstOrNull { it.getAttributeValue("name") == name }
 
-    private fun setOption(name: String, value: String) {
+    fun setOption(name: String, value: String) {
         val option = option(name) ?: Element("option").setAttribute("name", name).also { state.addContent(it) }
         option.setAttribute("value", value)
     }
