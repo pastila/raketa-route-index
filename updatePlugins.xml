@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plugins>
   <plugin id="online.raketa.routeindex"
-          url="https://github.com/pastila/raketa-route-index/releases/download/v0.11.2/raketa-route-index-0.11.2.zip"
-          version="0.11.2">
+          url="https://github.com/pastila/raketa-route-index/releases/download/v0.11.3/raketa-route-index-0.11.3.zip"
+          version="0.11.3">
     <idea-version since-build="252" until-build="263.*"/>
     <name>Raketa Route Index</name>
   </plugin>
